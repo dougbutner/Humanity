@@ -514,6 +514,10 @@ namespace eosio::testing {
             cfg.state_dir  = tempdir.path() / config::default_state_dir_name;
             cfg.state_size = 1024*1024*16;
             cfg.state_guard_size = 0;
+            // File-backed mapped mode can livelock in allocate() on this host when
+            // many stale unit_test processes hold orphaned shared_memory mappings.
+            // Heap mode keeps the same API without a persistent mmap'd file.
+            cfg.db_map_mode = chainbase::pinnable_mapped_file::map_mode::heap;
             cfg.contracts_console = true;
             cfg.eosvmoc_config.cache_size = 1024*1024*8;
             cfg.vote_thread_pool_size = 3;

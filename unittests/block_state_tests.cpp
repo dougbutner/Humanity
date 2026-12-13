@@ -7,6 +7,7 @@
 #include <fc/crypto/bls_private_key.hpp>
 #include <fc/crypto/bls_utils.hpp>
 
+#include <algorithm>
 #include <boost/test/unit_test.hpp>
 
 using namespace eosio::chain;

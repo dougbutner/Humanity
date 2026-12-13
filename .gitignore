@@ -3,6 +3,16 @@ build/
 build-*/
 devnet/
 
+# Local toolchain downloads (CDT tree, release tarballs, other packages)
+.tools/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Package installs
+node_modules/
+
 # Eden vendor: keep contracts/eden sources only (see external/Eden/README.md)
 external/Eden/packages/
 external/Eden/libraries/

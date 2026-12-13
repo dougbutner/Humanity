@@ -234,16 +234,17 @@ static void prove_key_auths_account( authex_claim_tester& chain, const name& acc
    a.account       = "ra.authex"_n;
    a.name          = "createlink"_n;
    a.authorization = { { account, "active"_n } };
-   a.data          = chain.authex_abi.variant_to_binary( chain.authex_abi.get_action_type( "createlink"_n ),
-                                                         mvo()( "account", account )( "chain", "eth" )( "address", "0xafter" ),
-                                                         abi_serializer::create_yield_function( abi_serializer_max_time ) );
+   a.data          = chain.authex_abi.variant_to_binary(
+      chain.authex_abi.get_action_type( "createlink"_n ),
+      mvo()( "account", account )( "chain", "eth" )( "address", "0xafter" ),
+      abi_serializer::create_yield_function( tester::abi_serializer_max_time ) );
    signed_transaction trx;
    trx.actions.push_back( a );
    chain.set_transaction_headers( trx );
    trx.sign( priv, chain.control->get_chain_id() );
    auto trace = chain.push_transaction( trx );
    BOOST_REQUIRE( trace );
-   BOOST_REQUIRE_EQUAL( trace->except, nullptr );
+   BOOST_REQUIRE( !trace->except );
 }
 
 // Host EM signatures are the MetaMask / EIP-191 path (personal_sign of the 32-byte digest).
@@ -262,7 +263,7 @@ static void expect_lazy_claim( private_key_type::key_type kind, const name& newb
    const auto qty    = asset::from_string( "9.0000 RA" );
    const auto txid   = checksum256_type::hash( std::string( "lazy-" ) + newbie.to_string() );
 
-   BOOST_REQUIRE( chain.control->db().find<account_object, by_name>( newbie ) == nullptr );
+   BOOST_REQUIRE( ( chain.control->db().find<account_object, by_name>( newbie ) == nullptr ) );
 
    BOOST_REQUIRE_EQUAL( chain.wasm_assert_msg( "recipient account does not exist" ),
                         chain.push( "ra.claim"_n, "credit"_n, "relayer"_n, chain.claim_abi,
@@ -284,7 +285,7 @@ static void expect_lazy_claim( private_key_type::key_type kind, const name& newb
                         chain.push( "ra.claim"_n, "claimopen"_n, "bob"_n, chain.claim_abi,
                                     mvo()( "id", 1 )( "sig", fc::to_hex( sig ) ) ) );
 
-   BOOST_REQUIRE( chain.control->db().find<account_object, by_name>( newbie ) != nullptr );
+   BOOST_REQUIRE( ( chain.control->db().find<account_object, by_name>( newbie ) != nullptr ) );
    BOOST_REQUIRE_EQUAL( qty, chain.get_currency_balance( "ra.token"_n, symbol( SY( 4, RA ) ), newbie ) );
    prove_key_auths_account( chain, newbie, priv );
 

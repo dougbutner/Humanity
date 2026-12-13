@@ -74,10 +74,20 @@ file(GLOB UNIT_TESTS "*.cpp") # find all unit test suites
 add_executable( unit_test ${UNIT_TESTS} protocol_feature_digest_tests.cpp) # build unit tests as one executable
 
 target_link_libraries( unit_test eosio_chain_wrap state_history chainbase eosio_testing fc custom_appbase ${PLATFORM_SPECIFIC_LIBS} )
+# Homebrew LLVM 21: keep libc++ after object files so macOS ld retains the symbols.
+if(APPLE AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER MATCHES "llvm")
+   target_link_libraries( unit_test c++ c++abi )
+endif()
 
 target_compile_options(unit_test PUBLIC -DDISABLE_EOSLIB_SERIALIZE)
+# When BUILD_CONTRACTS=ON the external project writes wasm under CMAKE_BINARY_DIR/contracts.
+# When that option is off, a host without CDT can still point unit_test at a prebuilt tree
+# (e.g. build-contracts from scripts/compile-contracts.sh).
+set(CHANNEL_CONTRACTS_DIR "" CACHE PATH "Directory of prebuilt contract wasm/abi for unit_test loaders")
 if(BUILD_CONTRACTS)
    target_compile_definitions(unit_test PRIVATE CHANNEL_CONTRACTS_DIR="${CMAKE_BINARY_DIR}/contracts")
+elseif(CHANNEL_CONTRACTS_DIR)
+   target_compile_definitions(unit_test PRIVATE CHANNEL_CONTRACTS_DIR="${CHANNEL_CONTRACTS_DIR}")
 endif()
 target_include_directories( unit_test PUBLIC
                             ${CMAKE_CURRENT_SOURCE_DIR}
