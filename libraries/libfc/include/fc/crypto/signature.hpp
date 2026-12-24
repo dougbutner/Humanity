@@ -5,6 +5,7 @@
 #include <fc/crypto/elliptic_webauthn.hpp>
 #include <fc/crypto/elliptic_em.hpp>
 #include <fc/crypto/elliptic_ed.hpp>
+#include <fc/crypto/falcon512.hpp>
 #include <fc/reflect/reflect.hpp>
 #include <fc/reflect/variant.hpp>
 
@@ -16,7 +17,8 @@ namespace fc { namespace crypto {
          "R1",
          "WA",
          "EM",
-         "ED"
+         "ED",
+         "F512"
       };
    };
 
@@ -24,13 +26,14 @@ namespace fc { namespace crypto {
    {
       public:
          using storage_type = std::variant<ecc::signature_shim, r1::signature_shim, webauthn::signature,
-                                           em::signature_shim, ed::signature_shim>;
+                                           em::signature_shim, ed::signature_shim, f512::signature_shim>;
          enum class sig_type : uint8_t {
             k1 = fc::get_index<storage_type, ecc::signature_shim>(),
             r1 = fc::get_index<storage_type, r1::signature_shim>(),
             wa = fc::get_index<storage_type, webauthn::signature>(),
             em = fc::get_index<storage_type, em::signature_shim>(),
             ed = fc::get_index<storage_type, ed::signature_shim>(),
+            f512 = fc::get_index<storage_type, f512::signature_shim>(),
             unknown
          };
          static_assert(std::variant_size_v<storage_type> == static_cast<uint8_t>(sig_type::unknown), "Missing signature sig_type");
@@ -60,6 +63,7 @@ namespace fc { namespace crypto {
 
          constexpr bool is_webauthn() const { return std::holds_alternative<webauthn::signature>(_storage); }
          constexpr bool is_r1() const { return std::holds_alternative<r1::signature_shim>(_storage); }
+         bool is_f512() const { return std::holds_alternative<f512::signature_shim>(_storage); }
 
          size_t which() const { return _storage.index(); }
          sig_type type() const { return static_cast<sig_type>(which()); }
@@ -128,4 +132,4 @@ namespace std {
 } // std
 
 FC_REFLECT(fc::crypto::signature, (_storage) )
-FC_REFLECT_ENUM(fc::crypto::signature::sig_type, (k1)(r1)(wa)(em)(ed)(unknown))
+FC_REFLECT_ENUM(fc::crypto::signature::sig_type, (k1)(r1)(wa)(em)(ed)(f512)(unknown))

@@ -56,6 +56,19 @@ set( fc_sources
      src/crypto/elliptic_em.cpp
      src/crypto/elliptic_ed.cpp
      src/crypto/elliptic_webauthn.cpp
+     src/crypto/falcon512/codec.c
+     src/crypto/falcon512/common.c
+     src/crypto/falcon512/fft.c
+     src/crypto/falcon512/fips202.c
+     src/crypto/falcon512/fpr.c
+     src/crypto/falcon512/keygen.c
+     src/crypto/falcon512/padded.c
+     src/crypto/falcon512/pqclean.c
+     src/crypto/falcon512/randombytes.c
+     src/crypto/falcon512/rng.c
+     src/crypto/falcon512/sign.c
+     src/crypto/falcon512/vrfy.c
+     src/crypto/falcon512.cpp
      src/crypto/rand.cpp
      src/crypto/public_key.cpp
      src/crypto/private_key.cpp
@@ -101,11 +114,26 @@ find_package(ZLIB REQUIRED)
 
 target_include_directories(fc PUBLIC include)
 
+# Falcon-512 key generation is seconds at -O0. The integer verifier and signer stay deterministic at -O2.
+set_source_files_properties(
+  src/crypto/falcon512/codec.c
+  src/crypto/falcon512/common.c
+  src/crypto/falcon512/fft.c
+  src/crypto/falcon512/fips202.c
+  src/crypto/falcon512/fpr.c
+  src/crypto/falcon512/keygen.c
+  src/crypto/falcon512/padded.c
+  src/crypto/falcon512/pqclean.c
+  src/crypto/falcon512/rng.c
+  src/crypto/falcon512/sign.c
+  src/crypto/falcon512/vrfy.c
+  PROPERTIES COMPILE_OPTIONS "-O2")
+
 # try and make this very clear that this json parser is intended only for webauthn parsing..
 set_source_files_properties(src/crypto/elliptic_webauthn.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/include/fc/crypto/webauthn_json/include")
 
 if(WIN32)
-  target_link_libraries( fc PUBLIC ws2_32 mswsock userenv )
+  target_link_libraries( fc PUBLIC ws2_32 mswsock userenv bcrypt )
 endif()
 
 if(APPLE)

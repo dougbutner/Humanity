@@ -284,7 +284,8 @@ inline constexpr auto get_intrinsic_table() {
       "env.get_call_return_value",
       "env.get_call_data",
       "env.set_call_return_value",
-      "env.ed25519_verify"
+      "env.ed25519_verify",
+      "env.f512_verify"
    );
 }
 inline constexpr std::size_t find_intrinsic_index(std::string_view hf) {

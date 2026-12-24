@@ -16,6 +16,13 @@ namespace eosio {
       public:
          using contract::contract;
 
+         // Half of a transfer fee is holder income (holder_rate) and half is work (work_rate).
+         // work_share is that same half of a fee already collected (swap or systemic pool).
+         static constexpr name revenue_account{"ra.revenue"_n};
+         static constexpr uint16_t holder_rate = 100;
+         static constexpr uint16_t work_rate = 100;
+         static constexpr uint16_t work_share = 5000;
+
          ACTION forge(const name& issuer, const asset& maximum_supply);
          ACTION mint(const name& to, const asset& quantity, const string& memo);
          ACTION smelt(const name& username, const asset& quantity, const string& memo);

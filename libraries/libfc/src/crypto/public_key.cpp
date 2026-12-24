@@ -16,7 +16,8 @@ namespace fc::crypto {
       switch (type) {
       case key_type::k1:
       case key_type::r1:
-      case key_type::wa: {
+      case key_type::wa:
+      case key_type::f512: {
          public_key k(parse_unknown_public_key_str(str));
          FC_ASSERT( k.type() == type, "Parsed type does not match specified type for ${str}", ("str", str));
          return k;
@@ -84,7 +85,8 @@ namespace fc::crypto {
       switch (type()) {
       case key_type::k1:
       case key_type::r1:
-      case key_type::wa: {
+      case key_type::wa:
+      case key_type::f512: {
          auto data_str = std::visit(base58str_visitor<storage_type, config::public_key_prefix>(yield), _storage);
          return std::string(config::public_key_base_prefix) + "_" + data_str;
       }

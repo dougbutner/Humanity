@@ -512,7 +512,9 @@ namespace eosio::testing {
             cfg.finalizers_dir = tempdir.path() / config::default_finalizers_dir_name;
             cfg.blocks_dir = tempdir.path() / config::default_blocks_dir_name;
             cfg.state_dir  = tempdir.path() / config::default_state_dir_name;
-            cfg.state_size = 1024*1024*16;
+            // Genesis writes 65536 TAPOS block summaries before the intrinsic whitelist.
+            // 16MiB fills during that loop and the next chainbase allocate faults.
+            cfg.state_size = 1024*1024*256;
             cfg.state_guard_size = 0;
             // File-backed mapped mode can livelock in allocate() on this host when
             // many stale unit_test processes hold orphaned shared_memory mappings.

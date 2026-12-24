@@ -109,8 +109,16 @@ inline void send_setepoch( const name& payer_perm_actor,
 }
 
 /**
- * Contract surface for election rotation, threshold adjust, and epoch configuration.
- * Epoch clock lives on the permission in core; this contract does not store a second clock.
+ * Contract surface for election rotation, threshold adjust, epoch configuration,
+ * and a recorded meeting round. Epoch clock lives on the permission in core;
+ * this contract does not store a second clock.
+ *
+ * Meeting names are the Visual-Identity Meet ids that fit an Antelope name:
+ * classic (classic_club), infinity, fastclub (super_fast_club);
+ * election, top3, multirole (multi_role), roleelect (role_election),
+ * cream (cream_of_crop), roundtable, rtpaid (roundtable_paid).
+ * infinity only runs roundtable or rtpaid. group 0 on an advancing format
+ * is the final board. Any other group is a breakout result and is stored only.
  */
 class [[eosio::contract("fractal.perm")]] fractal_perms : public eosio::contract {
   public:
@@ -147,9 +155,43 @@ class [[eosio::contract("fractal.perm")]] fractal_perms : public eosio::contract
                   uint16_t step,
                   uint32_t start_sec );
 
+   // === Record Round === //
+   // Stores the meeting. A final board (group 0, advancing format) also sends updateauth and setepoch.
+   [[eosio::action]]
+   void recordround( const name& target,
+                     const name& procedure,
+                     const name& format,
+                     uint32_t group,
+                     const name& perm,
+                     const name& parent,
+                     const std::vector<name>& winners,
+                     const std::vector<uint16_t>& weights,
+                     uint32_t threshold,
+                     uint32_t period_sec,
+                     uint16_t step );
+
    using setelection_action = eosio::action_wrapper<"setelection"_n, &fractal_perms::setelection>;
    using adjthreshold_action = eosio::action_wrapper<"adjthreshold"_n, &fractal_perms::adjthreshold>;
    using setdecay_action = eosio::action_wrapper<"setdecay"_n, &fractal_perms::setdecay>;
+   using recordround_action = eosio::action_wrapper<"recordround"_n, &fractal_perms::recordround>;
+
+  private:
+   TABLE round {
+      uint64_t              id = 0;
+      name                  procedure;
+      name                  format;
+      uint32_t              group = 0;
+      name                  perm;
+      name                  parent;
+      std::vector<name>     winners;
+      std::vector<uint16_t> weights;
+      uint32_t              threshold = 0;
+      uint32_t              period_sec = 0;
+      uint16_t              step = 0;
+      uint32_t              recorded_sec = 0;
+      uint64_t primary_key() const { return id; }
+   };
+   using rounds = eosio::multi_index<"rounds"_n, round>;
 };
 
 } // namespace fractal

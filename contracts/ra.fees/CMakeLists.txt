@@ -8,4 +8,4 @@ set_target_properties(ra.fees
    PROPERTIES
    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
-target_compile_options( ra.fees PUBLIC )
+target_compile_options( ra.fees PUBLIC -Oz )

@@ -3,6 +3,8 @@
 #include <fc/crypto/key_serdes.hpp>
 #include <fc/exception/exception.hpp>
 
+#include <cstring>
+
 namespace fc { namespace crypto {
    struct hash_visitor : public fc::visitor<size_t> {
       template<typename SigType>
@@ -24,6 +26,14 @@ namespace fc { namespace crypto {
       size_t operator()(const webauthn::signature& sig) const {
          return sig.get_hash();
       }
+
+      size_t operator()(const f512::signature_shim& sig) const {
+         // The padded Falcon signature ends in zeros. The nonce sits at byte 1.
+         size_t h = 0;
+         if (sig.bytes.size() >= 1 + sizeof(size_t))
+            std::memcpy(&h, sig.bytes.data() + 1, sizeof(size_t));
+         return h;
+      }
    };
 
    template<class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
@@ -33,7 +43,8 @@ namespace fc { namespace crypto {
       switch (type) {
       case sig_type::k1:
       case sig_type::r1:
-      case sig_type::wa: {
+      case sig_type::wa:
+      case sig_type::f512: {
          signature s(parse_unknown_signature_str(str));
          FC_ASSERT( s.type() == type, "Parsed type does not match specified type for ${str}", ("str", str) );
          return s;
@@ -98,6 +109,9 @@ namespace fc { namespace crypto {
          },
          [&](const ed::signature_shim& s) {
             return true;
+         },
+         [&](const f512::signature_shim&) {
+            return true;
          }
       }, _storage);
    }
@@ -107,7 +121,8 @@ namespace fc { namespace crypto {
       switch (type()) {
       case sig_type::k1:
       case sig_type::r1:
-      case sig_type::wa: {
+      case sig_type::wa:
+      case sig_type::f512: {
          auto data_str = std::visit(base58str_visitor<storage_type, config::signature_prefix>(yield), _storage);
          yield();
          return std::string(config::signature_base_prefix) + "_" + data_str;

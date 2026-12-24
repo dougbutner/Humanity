@@ -322,6 +322,17 @@ def stepSetSystemContract():
     retry(args.chan + 'set contract eosio ' + args.core_contracts_dir + '/ra.boot/')
     sleep(3)
 
+    # Humanity system account is ra. Digests match genesis/README.md.
+    # These three must be active before ra.authex, ra.claim, and any election permission.
+    retry(args.chan + 'set contract ra ' + args.core_contracts_dir + '/ra.boot/')
+    sleep(1)
+    # EM_ED_KEYS
+    retry(args.chan + 'push action ra activate \'["dfc2e8e511691cb1e4c3e0792c48e2e882f74117e08b68b48f987903416bdd86"]\' -p ra@active')
+    # ED25519_VERIFY
+    retry(args.chan + 'push action ra activate \'["81947d6c8956a9d4e09b48e6e0b4f354d3e2fcef1e2fc701f261bf7ada408b96"]\' -p ra@active')
+    # PERMISSION_EPOCH_DECAY
+    retry(args.chan + 'push action ra activate \'["f9cfb84d96e355a2fcb684daac13628ff68c94a474b99160baa0fd6f3a452682"]\' -p ra@active')
+
     # activate remaining features
     # ACTION_RETURN_VALUE
     retry(args.chan + 'push action eosio activate \'["c3a6138c5061cf291310887c0b5c71fcaffeab90d5deb50d3b9e687cead45071"]\' -p ra@active')

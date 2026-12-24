@@ -1,0 +1,72 @@
+name: Node
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "libraries/**"
+      - "plugins/**"
+      - "programs/**"
+      - "unittests/**"
+      - "tests/**"
+      - "CMakeLists.txt"
+      - "CMakeModules/**"
+      - ".github/workflows/node.yml"
+  pull_request:
+    paths:
+      - "libraries/**"
+      - "plugins/**"
+      - "programs/**"
+      - "unittests/**"
+      - "tests/**"
+      - "CMakeLists.txt"
+      - "CMakeModules/**"
+      - ".github/workflows/node.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ctest:
+    name: Ubuntu 22.04
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install unpinned packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            git \
+            libcurl4-openssl-dev \
+            libgmp-dev \
+            llvm-11-dev \
+            python3-numpy \
+            file \
+            zlib1g-dev
+
+      # Some translation units need about 4GB. The hosted runner has 7GB.
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+
+      - name: Configure
+        run: |
+          mkdir -p build
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/usr/lib/llvm-11
+
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Parallelizable tests
+        working-directory: build
+        run: ctest -j 2 -LE _tests --output-on-failure

@@ -1880,6 +1880,16 @@ namespace webassembly {
          int32_t ed25519_verify( span<const char> data, span<const char> sig, span<const char> pub ) const;
 
          /**
+          * Verifies a padded Falcon-512 signature (FN-DSA-512). Available from genesis.
+          * The signature is the 666-byte padded form (header 0x39), not the 675-byte account envelope.
+          * The public key is the 897-byte Falcon-512 key.
+          *
+          * @return 0 if the signature is valid; -1 if it is not, or if sig is not 666 bytes, pub not 897 bytes,
+          *         or msg is longer than config::f512_verify_max_message_size.
+         */
+         int32_t f512_verify( span<const char> msg, span<const char> sig, span<const char> pub ) const;
+
+         /**
           * Host function for G1 addition on the elliptic curve bls12-381
           *
           * @ingroup crypto

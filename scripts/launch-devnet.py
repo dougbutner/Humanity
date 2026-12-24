@@ -57,7 +57,7 @@ PROTOCOL_FEATURES = [
     ("DISABLE_DEFERRED_TRXS_STAGE_2", "a857eeb932774c511a40efb30346ec01bfb7796916b54c3c69fe7e5fb70d5cba"),
     ("SAVANNA", "01a8bebb4922c38293a8909668f7d00ba4a21a455c69719ad7dcc33ea1e631c0"),
     ("EM_ED_KEYS", "dfc2e8e511691cb1e4c3e0792c48e2e882f74117e08b68b48f987903416bdd86"),
-    ("ED25519_VERIFY", "53b0e00df459b36a6aa1b9a7ea1f8a69dfe8d45ea6ca1c2d3c8b28adbd8742a2"),
+    ("ED25519_VERIFY", "81947d6c8956a9d4e09b48e6e0b4f354d3e2fcef1e2fc701f261bf7ada408b96"),
     ("PERMISSION_EPOCH_DECAY", "f9cfb84d96e355a2fcb684daac13628ff68c94a474b99160baa0fd6f3a452682"),
 ]
 
@@ -76,6 +76,7 @@ SYSTEM_ACCOUNTS = [
     "ra.vpay",
     "ra.rex",
     "ra.fees",
+    "ra.revenue",
     "ra.wrap",
     "ra.powup",
     "ra.reserv",
@@ -84,9 +85,10 @@ SYSTEM_ACCOUNTS = [
     "ra.claim",
     "ra.org",
     "flex.token",
+    "fractal.perm",
 ]
 
-CODE_ACCOUNTS = ("ra.msig", "ra.wrap", "ra.bpay", "ra.fees", "ra.resources", "ra.claim", "ra.org")
+CODE_ACCOUNTS = ("ra.msig", "ra.wrap", "ra.bpay", "ra.fees", "ra.resources", "ra.claim", "ra.org", "flex.token")
 
 procs: list[subprocess.Popen] = []
 
@@ -317,6 +319,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--symbol", default="RA")
     parser.add_argument("--max-supply", default="1000000000.0000")
     parser.add_argument("--resource-fund", default="10000000.0000", help="RA transferred to ra.resources with memo fund")
+    parser.add_argument("--claim-fund", default="1000000.0000", help="RA transferred to ra.claim with memo treasury")
     parser.add_argument("--http-port", type=int, default=8888)
     parser.add_argument("--p2p-port", type=int, default=9876)
     parser.add_argument("--wallet-port", type=int, default=8900)
@@ -405,6 +408,23 @@ def main() -> None:
     deploy_optional(args, "ra.claim", "ra.claim")
     deploy_optional(args, "ra.org", "ra.org")
     deploy_optional(args, "flex.token", "flex.token", ["ra.pure"])
+    deploy_optional(args, "fractal.perm", "fractal.perm")
+
+    qty = f"{args.claim_fund} {args.symbol}"
+    if find_contract_dir(args.contracts_dir, "ra.claim") is not None:
+        run(
+            chan_cmd(args)
+            + ["push", "action", "ra.token", "transfer", json.dumps(["ra", "ra.claim", qty, "treasury"]), "-p", "ra@active"]
+        )
+        log(f"ra.claim treasury funded with {qty}")
+    else:
+        log(
+            "ra.claim wasm missing; fund the treasury with: "
+            + " ".join(
+                chan_cmd(args)
+                + ["push", "action", "ra.token", "transfer", json.dumps(["ra", "ra.claim", qty, "treasury"]), "-p", "ra@active"]
+            )
+        )
 
     if find_contract_dir(args.contracts_dir, "ra.resources") is not None:
         qty = f"{args.resource_fund} {args.symbol}"
@@ -424,6 +444,30 @@ def main() -> None:
                 "ra@active",
             ]
         )
+
+    board_auth = {
+        "threshold": 1,
+        "keys": [{"key": args.public_key, "weight": 1}],
+        "accounts": [{"permission": {"actor": "fractal.perm", "permission": "ra.code"}, "weight": 1}],
+        "waits": [],
+    }
+    log("community board: the parent permission setelection and recordround use must include fractal.perm@ra.code")
+    log(
+        " ".join(
+            chan_cmd(args)
+            + [
+                "set",
+                "account",
+                "permission",
+                "COMMUNITY",
+                "active",
+                json.dumps(board_auth),
+                "owner",
+                "-p",
+                "COMMUNITY@owner",
+            ]
+        )
+    )
 
     info = http_post_json(f"http://127.0.0.1:{args.http_port}/v1/chain/get_info", {})
     log(f"boot complete  chain_id={info.get('chain_id')}  head={info.get('head_block_num')}  producer={info.get('head_block_producer')}")

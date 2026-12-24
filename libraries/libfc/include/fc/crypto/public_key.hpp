@@ -20,7 +20,8 @@ namespace crypto {
          "R1",
          "WA",
          "EM",
-         "ED"
+         "ED",
+         "F512"
       };
    };
 
@@ -28,13 +29,14 @@ namespace crypto {
    {
       public:
          using storage_type = std::variant<ecc::public_key_shim, r1::public_key_shim, webauthn::public_key,
-                                           em::public_key_shim, ed::public_key_shim>;
+                                           em::public_key_shim, ed::public_key_shim, f512::public_key_shim>;
          enum class key_type : uint8_t {
             k1 = fc::get_index<storage_type, ecc::public_key_shim>(),
             r1 = fc::get_index<storage_type, r1::public_key_shim>(),
             wa = fc::get_index<storage_type, webauthn::public_key>(),
             em = fc::get_index<storage_type, em::public_key_shim>(),
             ed = fc::get_index<storage_type, ed::public_key_shim>(),
+            f512 = fc::get_index<storage_type, f512::public_key_shim>(),
             unknown
          };
          static_assert(std::variant_size_v<storage_type> == static_cast<uint8_t>(key_type::unknown), "Missing public_key key_type");
@@ -77,6 +79,9 @@ namespace crypto {
           */
          std::string to_string(const fc::yield_function_t& yield, bool include_prefix = true) const;
 
+         bool matches_f512_hint(const signature& sig) const;
+         bool verify_f512(const sha256& digest, const signature& sig) const;
+
          template<typename... Args>
          bool contains() const { return (std::holds_alternative<Args>(_storage) || ...); }
 
@@ -112,4 +117,4 @@ namespace fc {
 } // namespace fc
 
 FC_REFLECT(fc::crypto::public_key, (_storage) )
-FC_REFLECT_ENUM(fc::crypto::public_key::key_type, (k1)(r1)(wa)(em)(ed)(unknown))
+FC_REFLECT_ENUM(fc::crypto::public_key::key_type, (k1)(r1)(wa)(em)(ed)(f512)(unknown))

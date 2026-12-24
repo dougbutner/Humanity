@@ -94,6 +94,15 @@ namespace eosio { namespace chain {
                               const flat_set<permission_level>&    satisfied_authorizations = flat_set<permission_level>()
                             )const;
 
+         /**
+          * Verify FN-DSA-512 signatures against the F512 keys in the authorities this transaction declares,
+          * including account-permission links, and insert each verified key into keys.
+          */
+         void verify_f512_signatures( const vector<action>& actions,
+                                      const vector<signature_type>& signatures,
+                                      const digest_type& digest,
+                                      flat_set<public_key_type>& keys,
+                                      const std::function<void()>& checktime ) const;
 
          /**
           *  @brief Check authorizations of a permission with provided keys, permission levels, and delay
