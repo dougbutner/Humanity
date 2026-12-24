@@ -3094,23 +3094,25 @@ int main( int argc, char** argv ) {
    bool r1 = false;
    bool em = false;
    bool ed = false;
+   bool f512 = false;
    string key_file;
    bool print_console = false;
    // create key
-   auto create_key = create->add_subcommand("key", localized("Create a new keypair and print the public and private keys"))->callback( [&r1, &em, &ed, &key_file, &print_console](){
+   auto create_key = create->add_subcommand("key", localized("Create a new keypair and print the public and private keys"))->callback( [&r1, &em, &ed, &f512, &key_file, &print_console](){
       if (key_file.empty() && !print_console) {
          std::cerr << "ERROR: Either indicate a file using \"--file\" or pass \"--to-console\"" << std::endl;
          return;
       }
-      if ((int)r1 + (int)em + (int)ed > 1) {
-         std::cerr << "ERROR: Only one of \"--r1\", \"--em\" or \"--ed\" may be passed" << std::endl;
+      if ((int)r1 + (int)em + (int)ed + (int)f512 > 1) {
+         std::cerr << "ERROR: Only one of \"--r1\", \"--em\", \"--ed\" or \"--f512\" may be passed" << std::endl;
          return;
       }
 
       auto key_type = r1 ? private_key_type::key_type::r1
                        : em ? private_key_type::key_type::em
                             : ed ? private_key_type::key_type::ed
-                                 : private_key_type::key_type::k1;
+                                 : f512 ? private_key_type::key_type::f512
+                                        : private_key_type::key_type::k1;
       auto pk    = private_key_type::generate(key_type);
       auto privs = pk.to_string({});
       auto pubs  = pk.get_public_key().to_string({});
@@ -3127,6 +3129,7 @@ int main( int argc, char** argv ) {
    create_key->add_flag( "--r1", r1, "Generate a key using the R1 curve (iPhone), instead of the K1 curve (Bitcoin)"  );
    create_key->add_flag( "--em", em, "Generate an Ethereum-style key (secp256k1/keccak, EM)"  );
    create_key->add_flag( "--ed", ed, "Generate an Ed25519 key (Solana-style, ED)"  );
+   create_key->add_flag( "--f512", f512, "Generate an FN-DSA-512 key (Falcon-512)" );
    create_key->add_option("-f,--file", key_file, localized("Name of file to write private/public key output to. (Must be set, unless \"--to-console\" is passed"));
    create_key->add_flag( "--to-console", print_console, localized("Print private/public keys to console."));
 
@@ -3359,6 +3362,12 @@ int main( int argc, char** argv ) {
 
       flat_set<public_key_type> recovered_pub_keys;
       trx.get_signature_keys( *chain_id, fc::time_point::maximum(), recovered_pub_keys );
+      for( const auto& sig : trx.signatures ) {
+         if( sig.is_f512() ) {
+            std::cerr << "FN-DSA-512 signatures are checked against the account key; they do not recover a public key." << std::endl;
+            break;
+         }
+      }
 
       std::cout << fc::json::to_pretty_string(recovered_pub_keys) << std::endl;
    });
@@ -4176,7 +4185,7 @@ int main( int argc, char** argv ) {
    string wallet_create_key_type;
    auto createKeyInWallet = wallet->add_subcommand("create_key", localized("Create private key within wallet"));
    createKeyInWallet->add_option("-n,--name", wallet_name, localized("The name of the wallet to create key into"))->capture_default_str();
-   createKeyInWallet->add_option("key_type", wallet_create_key_type, localized("Key type to create (K1/R1)"))->type_name("K1/R1")->capture_default_str();
+   createKeyInWallet->add_option("key_type", wallet_create_key_type, localized("Key type to create (K1/R1/F512)"))->type_name("K1/R1/F512")->capture_default_str();
    createKeyInWallet->callback([&wallet_name, &wallet_create_key_type] {
       //an empty key type is allowed -- it will let the underlying wallet pick which type it prefers
       fc::variants vs = {fc::variant(wallet_name), fc::variant(wallet_create_key_type)};

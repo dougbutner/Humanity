@@ -7,6 +7,7 @@
 #include <eosio/chain/apply_context.hpp>
 #include <eosio/chain/finalizer_policy.hpp>
 #include <eosio/chain/finalizer_authority.hpp>
+#include <eosio/chain/key_types.hpp>
 
 #include <fc/io/datastream.hpp>
 
@@ -58,6 +59,9 @@ namespace eosio { namespace chain { namespace webassembly {
             uint32_t sum_weights = 0;
             std::set<public_key_type> unique_keys;
             for (const auto& kw: a.keys ) {
+               EOS_ASSERT( is_block_signing_key_type(kw.key.which()), wasm_execution_error,
+                           "producer schedule includes an F512 key for ${account}: these keys sign transactions only, not blocks",
+                           ("account", p.producer_name) );
                EOS_ASSERT( kw.key.which() < num_supported_key_types, unactivated_key_type,
                            "Unactivated key type used in proposed producer schedule");
 

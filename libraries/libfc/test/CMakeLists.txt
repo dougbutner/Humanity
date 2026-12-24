@@ -6,6 +6,7 @@ add_executable( test_fc
         crypto/test_k1_recover.cpp
         crypto/test_modular_arithmetic.cpp
         crypto/test_webauthn.cpp
+        crypto/test_f512.cpp
         io/test_cfile.cpp
         io/test_json.cpp
         io/test_random_access_file.cpp

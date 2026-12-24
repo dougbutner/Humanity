@@ -54,13 +54,14 @@ All core contracts ship in this repository under [`contracts/`](./contracts), re
 | `ra.token` | Standard token (RA lives here) |
 | `ra.msig` | Multisignature proposals |
 | `ra.wrap` | Governance transaction wrapper |
-| `ra.bpay` / `ra.fees` | Block pay and fee routing |
+| `ra.bpay` / `ra.fees` | Block pay and fee routing. `ra.fees` sends half of each RAM, namebid, and powerup fee to `ra.revenue` |
+| `ra.revenue` | Work and producer share of activity fees and system fees |
 | `ra.resources` | Subscription CPU/NET rental. Prefund the stake pool by transferring RA with memo `fund`. |
 | `ra.authex` | External-key linking. Unsigned `createlink`, or `linksig` with an EM/ED `recover_key` over `"<pubkey>|<account>|<chain>|<nonce>|createlink auth"` |
 | `ra.claim` | Relayer `credit`, Humanity-key `claim`, or `claimsig` with a linked EM/ED key ([details](./contracts/ra.claim/FUTURE.md)) |
 | `ra.org` | Org backpay: monthly role salaries in bucks, self/manager/peer review, trickle payout |
 | `flex.token` | Pure Liquid token (`contracts/ra.pure/flex.token.cpp`). Protocol vaults: `openpool` / `seedpool` / `collectpool` against an Alcor v2 swap. Permissions: [PERMISSIONS.md](./contracts/ra.pure/PERMISSIONS.md). |
-| `fractal.perm` | Helpers that sort authorities and send `updateauth` / `setepoch` to `ra` for election boards |
+| `fractal.perm` | Records a meeting round and sends `updateauth` / `setepoch` to `ra` for a final board |
 
 After `ra.boot` is on `ra`, activate these Spring 2.0 features before deploying `ra.system` (these digests are Spring's, not Leap 4's):
 
@@ -70,7 +71,7 @@ After `ra.boot` is on `ra`, activate these Spring 2.0 features before deploying 
 | `ONLY_BILL_FIRST_AUTHORIZER` | `2f1f13e291c79da5a2bbad259ed7c1f2d34f697ea460b14b565ac33b063b73e2` |
 | `WEBAUTHN_KEY` | `927fdf78c51e77a899f2db938249fb1f8bb38f4e43d9c1f75b190492080cbc34` |
 | `EM_ED_KEYS` | `dfc2e8e511691cb1e4c3e0792c48e2e882f74117e08b68b48f987903416bdd86` |
-| `ED25519_VERIFY` | `53b0e00df459b36a6aa1b9a7ea1f8a69dfe8d45ea6ca1c2d3c8b28adbd8742a2` |
+| `ED25519_VERIFY` | `81947d6c8956a9d4e09b48e6e0b4f354d3e2fcef1e2fc701f261bf7ada408b96` |
 | `PERMISSION_EPOCH_DECAY` | `f9cfb84d96e355a2fcb684daac13628ff68c94a474b99160baa0fd6f3a452682` |
 
 `RAM_RESTRICTIONS` is what makes `payer=get_self()` safe. `EM_ED_KEYS` raises supported key types to 5 so EM/ED work in authorities and in `recover_key`. `ED25519_VERIFY` whitelists `ed25519_verify`, which checks a standard 64-byte Ed25519 signature over arbitrary message bytes. `recover_key` still checks ED signatures only over the lowercase hex of a 32-byte digest. `PERMISSION_EPOCH_DECAY` turns on native weight fading for elected permissions (see below). Do **not** activate `FORWARD_SETCODE` if `ra` should keep intercepting `setcode`.
@@ -90,7 +91,7 @@ When an election finishes, `set_board_permission` writes two child permissions o
 | `board.major` | `n * 2 / 3 + 1` | Majority of the board (each member weight 1) |
 | `board.minor` | `n + 1 - majority` | Minority complementary threshold |
 
-The next election’s `updateauth` replaces the signer list in the same transaction, so the outgoing board cannot sign the new term (zero overlap). Helpers that sort accounts and push `updateauth` / `setepoch` live in [`contracts/fractal.perm`](./contracts/fractal.perm).
+The next election’s `updateauth` replaces the signer list in the same transaction, so the outgoing board cannot sign the new term (zero overlap). [`contracts/fractal.perm`](./contracts/fractal.perm) stores the round and pushes `updateauth` / `setepoch`. `recordround` takes a Visual-Identity procedure (`classic`, `infinity`, `fastclub`) and format (`election`, `top3`, `multirole`, `roleelect`, `cream`, `roundtable`, `rtpaid`). `infinity` only runs a roundtable. Group 0 on an advancing format is the board. Any other group is stored and does not change a permission.
 
 ### Permission epochs
 
@@ -171,7 +172,7 @@ Requirements to build:
 - python3-numpy
 - zlib
 
-To also build the core contracts under `contracts/`, you will need [CDT](https://github.com/AntelopeIO/cdt) 3.x/4.x. Either configure the node with `-DBUILD_CONTRACTS=ON`, or, with `cdt-cpp` on `PATH`, run [`scripts/compile-contracts.sh`](./scripts/compile-contracts.sh) (wasm under `build-contracts/`). The **Compile contracts** workflow (`.github/workflows/compile-contracts.yml`, Ubuntu 22.04, CDT 4.1.1) runs that script and uploads `.wasm` / `.abi` artifacts. It runs on pull requests that touch `contracts/`, from the Actions tab, or on a push to `main`.
+To also build the core contracts under `contracts/`, you will need [CDT](https://github.com/AntelopeIO/cdt) 3.x/4.x. Either configure the node with `-DBUILD_CONTRACTS=ON`, or, with `cdt-cpp` on `PATH`, run [`scripts/compile-contracts.sh`](./scripts/compile-contracts.sh) (wasm under `build-contracts/`). The **Compile contracts** workflow (`.github/workflows/compile-contracts.yml`, Ubuntu 22.04, CDT 4.1.1) runs that script and uploads `.wasm` / `.abi` artifacts. It runs on pull requests that touch `contracts/`, from the Actions tab, or on a push to `main`. The **Node** workflow (`.github/workflows/node.yml`, Ubuntu 22.04) does the unpinned build and `ctest -j 2 -LE _tests`.
 
 ### Step 1 - Clone
 If you don't have the Humanity repo cloned to your computer yet, open a terminal and navigate to the folder where you want to clone the Humanity repository:

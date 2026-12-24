@@ -84,7 +84,7 @@ ctest -j "$(nproc)" -LE _tests
 
 Boost.Test `--run_test=` takes the suite name from `BOOST_AUTO_TEST_SUITE()`, which is often different from the filename. Plugin tests live under `tests/`. Python TestHarness scripts run from the build directory.
 
-There is no node workflow in the tree yet. Adding one is [CR-1](./requests.md#cr-1-ubuntu-2204-node-ci). Until it exists, paste the `ctest` command and the result in the pull request.
+The node workflow is [`.github/workflows/node.yml`](../../.github/workflows/node.yml) ([CR-1](./requests.md#cr-1-ubuntu-2204-node-ci)). It is finished when a pull request that touches the node shows that job and a run on `main` is green.
 
 Leave submodule pointers alone. A change that only bumps `libraries/boost` or another `.gitmodules` path belongs upstream of this repository.
 

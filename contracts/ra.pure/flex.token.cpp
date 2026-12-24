@@ -42,8 +42,9 @@ ACTION flex_token::forge(const name& issuer, const asset& maximum_supply) {
     });//END emplace
 
     // -- Initialize distribution config -- //
+    check(is_account(revenue_account), "ra.revenue does not exist");
     distribution_singleton config(get_self(), get_self().value);
-    config.set({sym, 0, 100, 100, 0, 100, get_self()}, get_self());
+    config.set({sym, 0, 100, holder_rate, 0, work_rate, revenue_account}, get_self());
 }//END create
 
 ACTION flex_token::mint(const name& to, const asset& quantity, const string& memo) {
@@ -675,15 +676,17 @@ ACTION flex_token::inheritmemo(const name& flexer, const string& custom_memo) {
         auto conf = config.get();
         check(conf.project_account.value != 0, "🜚 project account is not set");
         check(is_account(conf.project_account), "🜚 project account does not exist");
-        // forge() defaults project_account to this contract. Fees already sit here.
         if (conf.project_account == get_self()) return;
+
+        asset work{(quantity.amount * work_share) / 10000, quantity.symbol};
+        if (work.amount == 0) return;
 
         action(
             permission_level{get_self(), "active"_n},
             get_first_receiver(),
             "transfer"_n,
-            std::make_tuple(get_self(), conf.project_account, quantity,
-            std::string("🜚 LP Fees 🙏"))
+            std::make_tuple(get_self(), conf.project_account, work,
+            std::string("🜚 work share"))
         ).send();
     }
 
@@ -817,13 +820,7 @@ ACTION flex_token::seedpool(const uint64_t& id, const uint64_t& alcor_pool_id, c
 
 ACTION flex_token::collectpool(const uint64_t& id, const name& recipient, const asset& max_a, const asset& max_b) {
     require_auth(get_self());
-    check(is_account(recipient), "🜚 recipient does not exist");
-
-    distribution_singleton config(get_self(), get_self().value);
-    name project;
-    if (config.exists()) project = config.get().project_account;
-    check(recipient == get_self() || (project.value && recipient == project),
-          "🜚 fees may only be collected to the contract or the project account");
+    check(recipient == get_self(), "🜚 collect to this contract; the work share leaves on the fee notify");
 
     vaults rows(get_self(), get_self().value);
     auto vault = rows.require_find(id, "🜚 vault not found");
@@ -831,7 +828,8 @@ ACTION flex_token::collectpool(const uint64_t& id, const name& recipient, const 
     check(max_a.symbol == vault->token_a.quantity.symbol, "🜚 tokenA symbol mismatch");
     check(max_b.symbol == vault->token_b.quantity.symbol, "🜚 tokenB symbol mismatch");
 
-    alcor::collect(get_self(), vault->swap, vault->alcor_pool_id, get_self(), recipient, vault->tick_lower,
+    // Fees land here. A Col notify then forwards work_share to the project account.
+    alcor::collect(get_self(), vault->swap, vault->alcor_pool_id, get_self(), get_self(), vault->tick_lower,
                    vault->tick_upper, max_a, max_b);
 }//END collectpool()
 

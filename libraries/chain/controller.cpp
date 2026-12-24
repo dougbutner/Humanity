@@ -3143,9 +3143,17 @@ struct controller_impl {
             trx_context.delay = fc::seconds(trn.delay_sec);
 
             if( check_auth ) {
+               auto keys = trx->recovered_keys();
+               authorization.verify_f512_signatures(
+                       trn.actions,
+                       trn.signatures,
+                       trn.sig_digest(chain_id, trn.context_free_data),
+                       keys,
+                       [&trx_context](){ trx_context.checktime(); }
+               );
                authorization.check_authorization(
                        trn.actions,
-                       trx->recovered_keys(),
+                       keys,
                        {},
                        trx_context.delay,
                        [&trx_context](){ trx_context.checktime(); },

@@ -170,4 +170,63 @@ BOOST_AUTO_TEST_CASE( rejects_owner_and_active ) try {
                                        "threshold", 1 )( "period_sec", 0 )( "step", 0 ) ) );
 } FC_LOG_AND_RETHROW()
 
+BOOST_AUTO_TEST_CASE( recordround_stores_meeting_and_applies_board ) try {
+   fractal_perm_tester chain;
+   if ( !chain.core_contracts ) {
+      BOOST_TEST_MESSAGE( "skip: fractal.perm wasm not built (configure CHANNEL_CONTRACTS_DIR or -DBUILD_CONTRACTS=ON)" );
+      return;
+   }
+
+   BOOST_REQUIRE_EQUAL( chain.wasm_assert_msg( "infinity only runs a roundtable" ),
+                        chain.push( "recordround"_n, "fractal.perm"_n,
+                                    mvo()( "target", "dao" )( "procedure", "infinity" )( "format", "election" )(
+                                       "group", 0 )( "perm", "board" )( "parent", "active" )(
+                                       "winners", fc::variants{ "alice" } )( "weights", fc::variants{ 1 } )(
+                                       "threshold", 1 )( "period_sec", 0 )( "step", 0 ) ) );
+
+   BOOST_REQUIRE_EQUAL( chain.success(),
+                        chain.push( "recordround"_n, "fractal.perm"_n,
+                                    mvo()( "target", "dao" )( "procedure", "classic" )( "format", "election" )(
+                                       "group", 1 )( "perm", "seat" )( "parent", "active" )(
+                                       "winners", fc::variants{ "alice" } )( "weights", fc::variants{ 1 } )(
+                                       "threshold", 1 )( "period_sec", 0 )( "step", 0 ) ) );
+   BOOST_CHECK( chain.control->get_authorization_manager().find_permission( {"dao"_n, "seat"_n} ) == nullptr );
+
+   const auto before = chain.control->pending_block_time().sec_since_epoch();
+   BOOST_REQUIRE_EQUAL( chain.success(),
+                        chain.push( "recordround"_n, "fractal.perm"_n,
+                                    mvo()( "target", "dao" )( "procedure", "fastclub" )( "format", "top3" )(
+                                       "group", 0 )( "perm", "board" )( "parent", "active" )(
+                                       "winners", fc::variants{ "alice", "bob", "carol" } )(
+                                       "weights", fc::variants{ 1, 1, 1 } )( "threshold", 2 )( "period_sec", 3600 )(
+                                       "step", 1 ) ) );
+   const auto after = chain.control->head().block_time().sec_since_epoch();
+
+   const auto& board = chain.control->get_authorization_manager().get_permission( {"dao"_n, "board"_n} );
+   BOOST_CHECK_EQUAL( board.auth.threshold, 2u );
+   BOOST_REQUIRE_EQUAL( board.auth.accounts.size(), 3u );
+   BOOST_CHECK_EQUAL( board.epoch.period_sec, 3600u );
+   BOOST_CHECK( board.epoch.start_sec >= before );
+   BOOST_CHECK( board.epoch.start_sec <= after );
+
+   BOOST_REQUIRE_EQUAL( chain.success(),
+                        chain.push( "recordround"_n, "fractal.perm"_n,
+                                    mvo()( "target", "dao" )( "procedure", "infinity" )( "format", "roundtable" )(
+                                       "group", 0 )( "perm", "" )( "parent", "" )( "winners", fc::variants{} )(
+                                       "weights", fc::variants{} )( "threshold", 0 )( "period_sec", 0 )( "step", 0 ) ) );
+
+   vector<char> data = chain.get_row_by_id( "fractal.perm"_n, "dao"_n, "rounds"_n, 0 );
+   BOOST_REQUIRE( !data.empty() );
+   auto row = chain.abi_ser.binary_to_variant( "round", data, abi_serializer::create_yield_function( tester::abi_serializer_max_time ) );
+   BOOST_CHECK_EQUAL( row["procedure"].as_string(), "classic" );
+   BOOST_CHECK_EQUAL( row["format"].as_string(), "election" );
+   BOOST_CHECK_EQUAL( row["group"].as_uint64(), 1u );
+
+   data = chain.get_row_by_id( "fractal.perm"_n, "dao"_n, "rounds"_n, 2 );
+   BOOST_REQUIRE( !data.empty() );
+   row = chain.abi_ser.binary_to_variant( "round", data, abi_serializer::create_yield_function( tester::abi_serializer_max_time ) );
+   BOOST_CHECK_EQUAL( row["procedure"].as_string(), "infinity" );
+   BOOST_CHECK_EQUAL( row["format"].as_string(), "roundtable" );
+} FC_LOG_AND_RETHROW()
+
 BOOST_AUTO_TEST_SUITE_END()

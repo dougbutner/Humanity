@@ -81,7 +81,7 @@ git checkout -b feature/short-description</pre>
       <p>Build on Ubuntu 22.04. Prerequisites and both build styles are in the README. Some <code>.cpp</code> files need about 4GB of RAM. Lower <code>-j</code> if the compiler is killed.</p>
       <p>From the build directory:</p>
       <pre>ctest -j "$(nproc)" -LE _tests</pre>
-      <p>Boost.Test <code>--run_test=</code> takes the suite name from <code>BOOST_AUTO_TEST_SUITE()</code>. There is no node workflow yet. Adding one is CR-1. Until it exists, paste the command and the result in the pull request. Leave submodule pointers alone.</p>
+      <p>Boost.Test <code>--run_test=</code> takes the suite name from <code>BOOST_AUTO_TEST_SUITE()</code>. The node workflow is <code>.github/workflows/node.yml</code> (CR-1). It is finished when a node pull request shows that job and a run on <code>main</code> is green. Leave submodule pointers alone.</p>
 
       <h2>Open requests</h2>
 

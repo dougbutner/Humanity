@@ -10,6 +10,7 @@
 #include <boost/tuple/tuple_io.hpp>
 #include <eosio/chain/database_utils.hpp>
 #include <eosio/chain/protocol_state_object.hpp>
+#include <eosio/chain/key_types.hpp>
 #include <eosio/chain/deep_mind.hpp>
 #include <deque>
 
@@ -154,9 +155,12 @@ namespace eosio { namespace chain {
                                                                       time_point initial_creation_time
                                                                     )
    {
-      for(const key_weight& k: auth.keys)
-         EOS_ASSERT(k.key.which() < _db.get<protocol_state_object>().num_supported_key_types, unactivated_key_type,
+      for(const key_weight& k: auth.keys) {
+         EOS_ASSERT(is_supported_key_type(k.key.which(), _db.get<protocol_state_object>().num_supported_key_types), unactivated_key_type,
            "Unactivated key type used when creating permission");
+         EOS_ASSERT( k.key.which() != f512_key_type || k.key.valid(), public_key_type_exception,
+                     "FN-DSA-512 key ${key} is not a 897-byte key", ("key", k.key) );
+      }
 
       auto creation_time = initial_creation_time;
       if( creation_time == time_point() ) {
@@ -190,9 +194,12 @@ namespace eosio { namespace chain {
                                                                       time_point initial_creation_time
                                                                     )
    {
-      for(const key_weight& k: auth.keys)
-         EOS_ASSERT(k.key.which() < _db.get<protocol_state_object>().num_supported_key_types, unactivated_key_type,
+      for(const key_weight& k: auth.keys) {
+         EOS_ASSERT(is_supported_key_type(k.key.which(), _db.get<protocol_state_object>().num_supported_key_types), unactivated_key_type,
            "Unactivated key type used when creating permission");
+         EOS_ASSERT( k.key.which() != f512_key_type || k.key.valid(), public_key_type_exception,
+                     "FN-DSA-512 key ${key} is not a 897-byte key", ("key", k.key) );
+      }
 
       auto creation_time = initial_creation_time;
       if( creation_time == time_point() ) {
@@ -219,9 +226,12 @@ namespace eosio { namespace chain {
    }
 
    void authorization_manager::modify_permission( const permission_object& permission, const authority& auth, bool is_trx_transient ) {
-      for(const key_weight& k: auth.keys)
-         EOS_ASSERT(k.key.which() < _db.get<protocol_state_object>().num_supported_key_types, unactivated_key_type,
+      for(const key_weight& k: auth.keys) {
+         EOS_ASSERT(is_supported_key_type(k.key.which(), _db.get<protocol_state_object>().num_supported_key_types), unactivated_key_type,
            "Unactivated key type used when modifying permission");
+         EOS_ASSERT( k.key.which() != f512_key_type || k.key.valid(), public_key_type_exception,
+                     "FN-DSA-512 key ${key} is not a 897-byte key", ("key", k.key) );
+      }
 
       _db.modify( permission, [&](permission_object& po) {
          auto dm_logger = _control.get_deep_mind_logger(is_trx_transient);
@@ -758,6 +768,91 @@ namespace eosio { namespace chain {
       }
 
       return checker.used_keys();
+   }
+
+   void authorization_manager::verify_f512_signatures( const vector<action>& actions,
+                                                       const vector<signature_type>& signatures,
+                                                       const digest_type& digest,
+                                                       flat_set<public_key_type>& keys,
+                                                       const std::function<void()>& _checktime ) const
+   {
+      const auto& checktime = ( static_cast<bool>(_checktime) ? _checktime : _noop_checktime );
+
+      constexpr size_t max_f512_signatures = 32;
+      constexpr size_t max_f512_keys = 64;
+      constexpr unsigned max_hint_matches = 4;
+
+      size_t nsig = 0;
+      for( const auto& sig : signatures ) {
+         if( sig.is_f512() )
+            ++nsig;
+      }
+      if( nsig == 0 )
+         return;
+      EOS_ASSERT( nsig <= max_f512_signatures, transaction_exception,
+                  "transaction has ${n} FN-DSA-512 signatures", ("n", nsig) );
+
+      const auto limit = _control.get_global_properties().configuration.max_authority_depth;
+      flat_set<permission_level> seen;
+      flat_set<public_key_type> candidates;
+
+      // A permission at depth d is visible only while d < max_authority_depth.
+      // Epoch decay changes weights, not which keys are present.
+      auto walk = [&]( auto&& self, const permission_level& level, uint16_t depth ) -> void {
+         if( depth >= limit || !seen.insert( level ).second )
+            return;
+         checktime();
+         const permission_object* po = nullptr;
+         try {
+            po = find_permission( level );
+         } catch( const permission_query_exception& ) {
+            return;
+         }
+         if( !po )
+            return;
+         for( const auto& kw : po->auth.keys ) {
+            if( kw.key.pubkey.index() != f512_key_type )
+               continue;
+            auto pub = kw.key.to_public_key();
+            if( candidates.find( pub ) != candidates.end() )
+               continue;
+            EOS_ASSERT( candidates.size() < max_f512_keys, transaction_exception,
+                        "too many FN-DSA-512 keys in the authorities of this transaction" );
+            candidates.insert( std::move( pub ) );
+         }
+         for( const auto& account : po->auth.accounts )
+            self( self, account.permission, static_cast<uint16_t>( depth + 1 ) );
+      };
+
+      for( const auto& act : actions ) {
+         for( const auto& level : act.authorization )
+            walk( walk, level, 0 );
+      }
+
+      for( const auto& sig : signatures ) {
+         if( !sig.is_f512() )
+            continue;
+         public_key_type verified;
+         bool got = false;
+         unsigned matches = 0;
+         for( const auto& cand : candidates ) {
+            if( !cand.matches_f512_hint( sig ) )
+               continue;
+            EOS_ASSERT( matches < max_hint_matches, transaction_exception,
+                        "too many FN-DSA-512 keys share one signature hint" );
+            ++matches;
+            checktime();
+            if( cand.verify_f512( digest, sig ) ) {
+               EOS_ASSERT( !got, transaction_exception, "FN-DSA-512 signature verified under two keys" );
+               verified = cand;
+               got = true;
+            }
+         }
+         EOS_ASSERT( got, unsatisfied_authorization,
+                     "FN-DSA-512 signature does not verify under the authorities this transaction declares" );
+         EOS_ASSERT( keys.insert( verified ).second, tx_duplicate_sig,
+                     "transaction includes more than one signature for FN-DSA-512 key ${key}", ("key", verified) );
+      }
    }
 
 } } /// namespace eosio::chain

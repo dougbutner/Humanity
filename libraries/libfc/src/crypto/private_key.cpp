@@ -19,6 +19,8 @@ namespace fc { namespace crypto {
                           std::is_same_v<std::decay_t<decltype(key)>, ed::private_key_shim>) {
                // EM enforces low-s canonical form internally; ED signatures are canonical by construction
                return signature::storage_type(key.sign_sha256(digest));
+            } else if constexpr (std::is_same_v<std::decay_t<decltype(key)>, f512::private_key_shim>) {
+               return signature::storage_type(key.sign(digest));
             } else {
                return signature::storage_type(key.sign(digest, require_canonical));
             }
@@ -46,6 +48,7 @@ namespace fc { namespace crypto {
          [] { return private_key(storage_type(r1::private_key_shim::generate())); },  // r1
          [] { return private_key(storage_type(em::private_key_shim::generate())); },  // em
          [] { return private_key(storage_type(ed::private_key_shim::generate())); },  // ed
+         [] { return private_key(storage_type(f512::private_key_shim::generate())); }, // f512
       };
       auto idx = static_cast<size_t>(t);
       FC_ASSERT(idx < std::size(generators), "Key type does not support generation");
@@ -55,7 +58,8 @@ namespace fc { namespace crypto {
    private_key private_key::from_string(const std::string& str, key_type type) {
       switch (type) {
       case key_type::k1:
-      case key_type::r1: {
+      case key_type::r1:
+      case key_type::f512: {
          private_key k(parse_unknown_private_key_str(str));
          FC_ASSERT( k.type() == type, "Parsed type does not match specified type for ${key}",
                     ("key", str.substr(0, 10) + "...") );
@@ -100,7 +104,8 @@ namespace fc { namespace crypto {
    {
       switch (type()) {
       case key_type::k1:
-      case key_type::r1: {
+      case key_type::r1:
+      case key_type::f512: {
          auto data_str = std::visit(base58str_visitor<storage_type, config::private_key_prefix>(yield), _storage);
          return std::string(config::private_key_base_prefix) + "_" + data_str;
       }
